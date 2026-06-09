@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AES Encryption &amp; Decryption Studio | Fixed IV handling &amp; Separate IV decrypt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080a0e;
+  --bg2: #0d1017;
+  --bg3: #131720;
+  --bg4: #1a2030;
+  --bg5: #212840;
+  --border: #1e2535;
+  --border2: #2a3450;
+  --border3: #374060;
+  --accent: #00d4aa;
+  --accent-dim: rgba(0,212,170,0.08);
+  --accent-glow: rgba(0,212,170,0.18);
+  --accent2: #4488ff;
+  --accent2-dim: rgba(68,136,255,0.08);
+  --accent3: #ff6b35;
+  --text: #dde4f0;
+  --text2: #8a97b8;
+  --text3: #4a5578;
+  --success: #00c97a;
+  --warning: #f5a623;
+  --error: #ff4d6d;
+  --info: #4da6ff;
+  --glass: rgba(255,255,255,0.025);
+  --glass2: rgba(255,255,255,0.05);
+  --shadow: 0 4px 32px rgba(0,0,0,0.5);
+  --shadow2: 0 12px 56px rgba(0,0,0,0.7);
+  --radius: 12px;
+  --radius2: 8px;
+  --mono: 'JetBrains Mono', monospace;
+  --ui: 'Syne', sans-serif;
+  --transition: 0.16s ease;
+}
+[data-theme="light"] {
+  --bg: #eef0f8;
+  --bg2: #f8f9fd;
+  --bg3: #eaecf5;
+  --bg4: #dde1ef;
+  --bg5: #d0d6e8;
+  --border: #d0d6ea;
+  --border2: #b8c0d8;
+  --border3: #a0accc;
+  --text: #1a1f35;
+  --text2: #4a5272;
+  --text3: #8898bb;
+  --glass: rgba(0,0,0,0.015);
+  --glass2: rgba(0,0,0,0.04);
+  --shadow: 0 4px 24px rgba(0,0,0,0.08);
+  --shadow2: 0 12px 48px rgba(0,0,0,0.12);
+  --accent-dim: rgba(0,212,170,0.07);
+  --accent-glow: rgba(0,212,170,0.14);
+  --accent2-dim: rgba(68,136,255,0.07);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--ui);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background var(--transition), color var(--transition);
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(ellipse 80% 60% at 20% 0%, rgba(0,212,170,0.04) 0%, transparent 60%),
+                    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(68,136,255,0.04) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+[data-theme="light"] body::before {
+  background-image: radial-gradient(ellipse 80% 60% at 20% 0%, rgba(0,212,170,0.06) 0%, transparent 60%),
+                    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(68,136,255,0.06) 0%, transparent 60%);
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border3); }
+
+header {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(8,10,14,0.88);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  height: 58px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+[data-theme="light"] header {
+  background: rgba(238,240,248,0.92);
+}
+
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+  width: 34px; height: 34px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  box-shadow: 0 0 16px var(--accent-glow);
+  flex-shrink: 0;
+}
+.logo-text { font-family: var(--ui); font-weight: 700; font-size: 15px; letter-spacing: 0.04em; }
+.logo-text span { color: var(--accent); }
+.logo-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text3);
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  padding: 2px 7px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  margin-left: 4px;
+}
+
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.security-notice {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 12px;
+  background: rgba(0,201,122,0.06);
+  border: 1px solid rgba(0,201,122,0.16);
+  border-radius: 20px;
+  font-family: var(--mono); font-size: 10px;
+  color: var(--success);
+  letter-spacing: 0.04em;
+}
+.security-notice .dot {
+  width: 6px; height: 6px;
+  background: var(--success);
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 6px var(--success);
+  animation: pulse 2.5s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 6px var(--success)} 50%{opacity:0.5;box-shadow:0 0 3px var(--success)} }
+
+.btn-icon {
+  width: 34px; height: 34px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text2);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  transition: all var(--transition);
+  flex-shrink: 0;
+}
+.btn-icon:hover { background: var(--bg4); color: var(--text); border-color: var(--border2); }
+
+.app-container {
+  position: relative; z-index: 1;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 28px 24px 60px;
+}
+.app-grid {
+  display: grid;
+  grid-template-columns: 290px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 980px) { .app-grid { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color var(--transition);
+}
+.card:hover { border-color: var(--border2); }
+
+.card-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--glass);
+}
+.card-title {
+  font-family: var(--ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+.card-body { padding: 16px; }
+
+.sidebar { display: flex; flex-direction: column; gap: 14px; }
+
+.field { margin-bottom: 14px; }
+.field:last-child { margin-bottom: 0; }
+
+label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 6px;
+}
+
+select, input[type="text"], input[type="number"], textarea {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+  appearance: none;
+  -webkit-appearance: none;
+}
+select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%234a5578' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+  cursor: pointer;
+}
+select:focus, input:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  background: var(--bg4);
+}
+textarea {
+  resize: vertical;
+  min-height: 128px;
+  line-height: 1.65;
+}
+
+.input-wrapper { position: relative; }
+.input-actions {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 7px;
+  display: flex;
+  gap: 4px;
+}
+
+.btn-xs {
+  background: var(--bg4);
+  border: 1px solid var(--border2);
+  border-radius: 5px;
+  color: var(--text3);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  cursor: pointer;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+.btn-xs:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: var(--radius2);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  border: 1px solid transparent;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: #00f0c4;
+  box-shadow: 0 0 24px var(--accent-glow), 0 2px 8px rgba(0,0,0,0.3);
+  transform: translateY(-1px);
+}
+.btn-secondary {
+  background: var(--accent2);
+  color: #fff;
+  border-color: var(--accent2);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: #5595ff;
+  box-shadow: 0 0 24px rgba(68,136,255,0.3), 0 2px 8px rgba(0,0,0,0.3);
+  transform: translateY(-1px);
+}
+.btn-ghost {
+  background: var(--bg3);
+  color: var(--text2);
+  border-color: var(--border);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg4);
+  color: var(--text);
+  border-color: var(--border2);
+}
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-sm { padding: 7px 13px; font-size: 12px; }
+.btn-full { width: 100%; }
+
+.main-tabs {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.tab-bar {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--glass);
+  padding: 0 4px;
+  gap: 2px;
+}
+.tab-btn {
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 13px 18px;
+  color: var(--text3);
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all var(--transition);
+  letter-spacing: 0.03em;
+}
+.tab-btn:hover { color: var(--text2); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.panel-body { padding: 22px 20px; }
+
+.validation-msg {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-top: 8px;
+  display: none;
+  line-height: 1.5;
+}
+.validation-msg.show { display: block; }
+.validation-msg.error { background: rgba(255,77,109,0.08); color: var(--error); border: 1px solid rgba(255,77,109,0.2); }
+.validation-msg.success { background: rgba(0,201,122,0.08); color: var(--success); border: 1px solid rgba(0,201,122,0.2); }
+.validation-msg.warning { background: rgba(245,166,35,0.08); color: var(--warning); border: 1px solid rgba(245,166,35,0.2); }
+.validation-msg.info { background: rgba(77,166,255,0.08); color: var(--info); border: 1px solid rgba(77,166,255,0.2); }
+
+.output-box {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  padding: 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent);
+  min-height: 110px;
+  word-break: break-all;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  transition: border-color var(--transition);
+}
+.output-box.empty { color: var(--text3); font-style: italic; font-size: 11.5px; }
+.output-box.error-output { color: var(--error); border-color: rgba(255,77,109,0.25); background: rgba(255,77,109,0.04); }
+
+.counter-row {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 7px;
+}
+.counter {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+}
+.counter span { color: var(--text2); }
+
+.file-drop-zone {
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--radius2);
+  padding: 14px 20px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text3);
+  cursor: pointer;
+  transition: all var(--transition);
+  margin-top: 8px;
+  letter-spacing: 0.02em;
+}
+.file-drop-zone:hover, .file-drop-zone.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mode-option { position: relative; }
+.mode-option input { position: absolute; opacity: 0; width: 0; height: 0; }
+.mode-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 8px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  color: var(--text3);
+  user-select: none;
+  letter-spacing: 0.04em;
+}
+.mode-label:hover { background: var(--bg4); border-color: var(--border2); color: var(--text2); }
+.mode-option input:checked + .mode-label {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.mode-pill {
+  padding: 3px 12px;
+  border-radius: 20px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  background: var(--bg4);
+  border: 1px solid var(--border2);
+  color: var(--text2);
+}
+.mode-pill.active-gcm { background: var(--accent-dim); color: var(--accent); border-color: rgba(0,212,170,0.3); }
+.mode-pill.active-cbc { background: var(--accent2-dim); color: var(--accent2); border-color: rgba(68,136,255,0.3); }
+.mode-pill.active-ctr { background: rgba(255,107,53,0.08); color: var(--accent3); border-color: rgba(255,107,53,0.3); }
+.mode-pill.active-ecb { background: rgba(245,166,35,0.08); color: var(--warning); border-color: rgba(245,166,35,0.3); }
+
+.seg-control {
+  display: flex;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.seg-btn {
+  flex: 1;
+  padding: 8px 4px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--text3);
+  border-right: 1px solid var(--border);
+  transition: all var(--transition);
+  letter-spacing: 0.03em;
+}
+.seg-btn:last-child { border-right: none; }
+.seg-btn:hover:not(.active) { background: var(--bg4); color: var(--text2); }
+.seg-btn.active { background: var(--accent); color: #000; font-weight: 700; }
+
+.key-strength {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  margin-top: 8px;
+  overflow: hidden;
+}
+.key-strength-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s cubic-bezier(0.4,0,0.2,1), background 0.4s ease;
+  width: 0%;
+}
+
+.advanced-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text2);
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  letter-spacing: 0.04em;
+}
+.advanced-toggle:hover { background: var(--bg4); color: var(--text); border-color: var(--border2); }
+.advanced-toggle .arrow { transition: transform 0.2s ease; font-size: 9px; color: var(--text3); }
+.advanced-toggle.open .arrow { transform: rotate(180deg); }
+.advanced-body {
+  display: none;
+  padding: 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+}
+.advanced-body.open { display: block; }
+
+.tech-detail {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  margin-top: 12px;
+  overflow: hidden;
+}
+.tech-detail table { width: 100%; border-collapse: collapse; }
+.tech-detail tr { border-bottom: 1px solid var(--border); }
+.tech-detail tr:last-child { border-bottom: none; }
+.tech-detail td { padding: 7px 12px; vertical-align: middle; }
+.tech-detail td:first-child { color: var(--text3); width: 44%; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+.tech-detail td:last-child { color: var(--accent); font-weight: 500; }
+
+.shortcut-list { display: flex; flex-direction: column; gap: 5px; }
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.shortcut-row:last-child { border-bottom: none; }
+.shortcut-row kbd {
+  padding: 2px 8px;
+  background: var(--bg4);
+  border: 1px solid var(--border2);
+  border-radius: 5px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+.sep-iv-toggle {
+  padding: 10px 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-label input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: relative;
+  width: 34px; height: 18px;
+  background: var(--border2);
+  border-radius: 9px;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
+}
+.toggle-label input:checked ~ .toggle-track { background: var(--accent2); }
+.toggle-thumb {
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 14px; height: 14px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+.toggle-label input:checked ~ .toggle-track .toggle-thumb { transform: translateX(16px); }
+.toggle-text {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text2);
+  line-height: 1.4;
+}
+.toggle-subtext {
+  display: block;
+  color: var(--text3);
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.iv-source-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.iv-source-option { display: block; cursor: pointer; }
+.iv-source-option input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; }
+.iv-source-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  transition: all var(--transition);
+  min-height: 56px;
+}
+.iv-source-option:hover .iv-source-box { border-color: var(--border2); background: var(--bg4); }
+.iv-source-option input:checked + .iv-source-box {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+.iv-source-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+.iv-source-text {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  line-height: 1.3;
+}
+.iv-source-option input:checked + .iv-source-box .iv-source-text { color: var(--accent); }
+.iv-source-sub {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text3);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.prepend-iv-row {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+#toast-container {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  z-index: 9999;
+}
+.toast {
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: toastIn 0.25s cubic-bezier(0.4,0,0.2,1);
+  max-width: 300px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+@keyframes toastIn { from{opacity:0;transform:translateY(12px) scale(0.96)} to{opacity:1;transform:translateY(0) scale(1)} }
+.toast.success { background: rgba(0,30,18,0.96); border: 1px solid rgba(0,201,122,0.3); color: var(--success); }
+.toast.error { background: rgba(30,5,12,0.96); border: 1px solid rgba(255,77,109,0.3); color: var(--error); }
+.toast.info { background: rgba(5,15,30,0.96); border: 1px solid rgba(77,166,255,0.3); color: var(--info); }
+.toast.warning { background: rgba(28,18,5,0.96); border: 1px solid rgba(245,166,35,0.3); color: var(--warning); }
+
+.help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.help-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  transition: border-color var(--transition);
+}
+.help-card:hover { border-color: var(--border2); }
+.help-card h3 {
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.help-card p {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text2);
+  line-height: 1.75;
+}
+.help-card code {
+  background: var(--bg4);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--accent3);
+  font-size: 11px;
+}
+
+.flex { display: flex; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.gap-2 { gap: 8px; }
+
+@media (max-width: 640px) {
+  header { padding: 0 16px; }
+  .security-notice { display: none; }
+  .logo-badge { display: none; }
+  .app-container { padding: 16px 14px 48px; }
+  .panel-body { padding: 16px; }
+  .btn-group { flex-direction: column; }
+  .btn-group .btn { width: 100%; }
+  .iv-source-group { grid-template-columns: 1fr; }
+  .help-grid { grid-template-columns: 1fr; }
+}
+
+.section-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 16px 0;
+}
+
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.output-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    <div class="logo-text">AES <span>Studio</span></div>
+    <span class="logo-badge">v2</span>
+  </div>
+  <div class="header-actions">
+    <div class="security-notice">
+      <div class="dot"></div>
+      Fully Offline · Client-Side Only
+    </div>
+    <button class="btn-icon" id="themeToggle" title="Toggle theme">☀️</button>
+    <button class="btn-icon" id="helpBtn" title="Help">?</button>
+  </div>
+</header>
+
+<div id="toast-container"></div>
+
+<div class="app-container">
+  <div class="app-grid">
+
+    <div class="sidebar">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">AES Mode</span>
+          <div id="modePill" class="mode-pill active-cbc">CBC</div>
+        </div>
+        <div class="card-body">
+          <div class="mode-grid">
+            <div class="mode-option">
+              <input type="radio" name="aesMode" id="modeECB" value="ECB">
+              <label class="mode-label" for="modeECB">ECB</label>
+            </div>
+            <div class="mode-option">
+              <input type="radio" name="aesMode" id="modeCBC" value="CBC" checked>
+              <label class="mode-label" for="modeCBC">CBC</label>
+            </div>
+            <div class="mode-option">
+              <input type="radio" name="aesMode" id="modeCTR" value="CTR">
+              <label class="mode-label" for="modeCTR">CTR</label>
+            </div>
+            <div class="mode-option">
+              <input type="radio" name="aesMode" id="modeGCM" value="GCM">
+              <label class="mode-label" for="modeGCM">GCM</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Key Configuration</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Key Length</label>
+            <div class="seg-control">
+              <button class="seg-btn" data-bits="128">128-bit</button>
+              <button class="seg-btn" data-bits="192">192-bit</button>
+              <button class="seg-btn active" data-bits="256">256-bit</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Key Format</label>
+            <select id="keyFormat">
+              <option value="plaintext">Plain Text</option>
+              <option value="base64">Base64</option>
+              <option value="hex">HEX</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Secret Key</label>
+            <div class="input-wrapper">
+              <input type="text" id="keyInput" placeholder="Enter or generate key…" style="padding-right:82px;">
+              <div class="input-actions">
+                <button class="btn-xs" id="pasteKeyBtn">Paste</button>
+                <button class="btn-xs" id="copyKeyBtn">Copy</button>
+              </div>
+            </div>
+            <div class="key-strength">
+              <div class="key-strength-fill" id="keyStrengthFill"></div>
+            </div>
+            <div id="keyMsg" class="validation-msg"></div>
+          </div>
+          <button class="btn btn-ghost btn-sm btn-full" id="genKeyBtn">⚡ Generate Random Key</button>
+        </div>
+      </div>
+
+      <div class="card" id="ivCard">
+        <div class="card-header">
+          <span class="card-title" id="ivCardTitle">IV / Nonce</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>IV Format</label>
+            <select id="ivFormat">
+              <option value="plaintext" selected>Plain Text</option>
+              <option value="base64">Base64</option>
+              <option value="hex">HEX</option>
+            </select>
+          </div>
+          <div class="field">
+            <label id="ivLabel">IV / Nonce</label>
+            <div class="input-wrapper">
+              <input type="text" id="ivInput" placeholder="Enter or generate…" style="padding-right:82px;">
+              <div class="input-actions">
+                <button class="btn-xs" id="pasteIvBtn">Paste</button>
+                <button class="btn-xs" id="copyIvBtn">Copy</button>
+              </div>
+            </div>
+            <div id="ivMsg" class="validation-msg"></div>
+          </div>
+          <button class="btn btn-ghost btn-sm btn-full" id="genIvBtn">⚡ Generate Random IV</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Padding</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Padding Mode</label>
+            <select id="paddingMode">
+              <option value="none">No Padding</option>
+              <option value="pkcs5">PKCS5</option>
+              <option value="pkcs7" selected>PKCS7</option>
+            </select>
+          </div>
+          <div id="paddingMsg" class="validation-msg"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Keyboard Shortcuts</span>
+        </div>
+        <div class="card-body">
+          <div class="shortcut-list">
+            <div class="shortcut-row"><span>Encrypt</span><kbd>Ctrl+Enter</kbd></div>
+            <div class="shortcut-row"><span>Decrypt</span><kbd>Ctrl+Shift+Enter</kbd></div>
+            <div class="shortcut-row"><span>Gen Key</span><kbd>Ctrl+K</kbd></div>
+            <div class="shortcut-row"><span>Gen IV</span><kbd>Ctrl+I</kbd></div>
+            <div class="shortcut-row"><span>Clear</span><kbd>Ctrl+L</kbd></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div>
+
+      <div style="margin-bottom:16px;">
+        <button class="advanced-toggle" id="advToggle">
+          <span>⚙ Advanced Settings</span>
+          <span class="arrow">▼</span>
+        </button>
+        <div class="advanced-body" id="advBody">
+          <div id="advGCM" class="field" style="display:none;">
+            <label>GCM Authentication Tag Length (bits)</label>
+            <select id="gcmTagLen">
+              <option value="96">96</option>
+              <option value="104">104</option>
+              <option value="112">112</option>
+              <option value="120">120</option>
+              <option value="128" selected>128</option>
+            </select>
+          </div>
+          <div class="tech-detail" id="techDetail">
+            <table>
+              <tbody>
+                <tr><td>Algorithm</td><td id="tdAlgo">AES-CBC</td></tr>
+                <tr><td>Key Size</td><td id="tdKeySize">256 bits (32 bytes)</td></tr>
+                <tr><td>Block Size</td><td>128 bits</td></tr>
+                <tr><td>IV / Nonce Size</td><td id="tdIvSize">128 bits (16 bytes)</td></tr>
+                <tr><td>Auth Tag</td><td id="tdTag">N/A</td></tr>
+                <tr><td>Padding</td><td id="tdPadding">PKCS7</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-tabs">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="encrypt">🔒 Encrypt</button>
+          <button class="tab-btn" data-tab="decrypt">🔓 Decrypt</button>
+          <button class="tab-btn" data-tab="help">📖 Help</button>
+        </div>
+
+        <div id="tab-encrypt" class="tab-content active">
+          <div class="panel-body">
+            <div class="field">
+              <div class="flex items-center justify-between" style="margin-bottom:7px;">
+                <label style="margin:0;">Plain Text</label>
+                <label for="uploadEncFile" class="btn-xs" style="cursor:pointer;">📂 Upload .txt</label>
+                <input type="file" id="uploadEncFile" accept=".txt" style="display:none">
+              </div>
+              <textarea id="plainText" placeholder="Enter text to encrypt…"></textarea>
+              <div class="file-drop-zone" id="encDropZone">⬆ Drop .txt file here or click to browse</div>
+              <div class="counter-row">
+                <div class="counter" id="encPlainCounter">Chars: <span>0</span> · Bytes: <span>0</span></div>
+              </div>
+            </div>
+            <div class="field">
+              <label>Cipher Output Format</label>
+              <select id="cipherOutputFormat">
+                <option value="base64">Base64</option>
+                <option value="hex">HEX</option>
+              </select>
+            </div>
+            <div class="field" id="encIvSourceRow" style="display:none;">
+              <label id="encIvSourceLabel">IV Source for Encryption</label>
+              <div class="iv-source-group">
+                <label class="iv-source-option">
+                  <input type="radio" name="encIvSource" value="panel" id="encIvFromPanel">
+                  <span class="iv-source-box">
+                    <span class="iv-source-icon">⬅</span>
+                    <span class="iv-source-text">Use IV from panel<span class="iv-source-sub">Read from the IV field on the left</span></span>
+                  </span>
+                </label>
+                <label class="iv-source-option">
+                  <input type="radio" name="encIvSource" value="random" id="encIvRandom" checked>
+                  <span class="iv-source-box">
+                    <span class="iv-source-icon">⚡</span>
+                    <span class="iv-source-text">Auto-generate random IV<span class="iv-source-sub">New random IV per encryption</span></span>
+                  </span>
+                </label>
+              </div>
+              <div class="prepend-iv-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="prependIvToOutput">
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  <span class="toggle-text">Prepend IV to cipher output<span class="toggle-subtext">When ON: IV is embedded at the start of the ciphertext · When OFF: IV is kept separate</span></span>
+                </label>
+              </div>
+              <div id="encIvNote" class="validation-msg info show" style="margin-top:8px;">IV will NOT be prepended — output is pure ciphertext only. Provide the IV separately when decrypting.</div>
+            </div>
+            <div class="section-divider"></div>
+            <div class="btn-group" style="margin-bottom:18px;">
+              <button class="btn btn-primary" id="encryptBtn">🔒 Encrypt</button>
+              <button class="btn btn-ghost" id="clearEncBtn">✕ Clear</button>
+              <button class="btn btn-ghost btn-sm" id="copyEncOutputBtn">⎘ Copy Output</button>
+              <button class="btn btn-ghost btn-sm" id="downloadEncBtn">⬇ Download</button>
+            </div>
+            <div class="field">
+              <div class="output-header">
+                <span class="output-label">Encrypted Cipher Text</span>
+              </div>
+              <div id="encOutput" class="output-box empty">Output will appear here…</div>
+              <div id="encMsg" class="validation-msg"></div>
+              <div class="counter-row">
+                <div class="counter" id="encCipherCounter">Output Chars: <span>0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-decrypt" class="tab-content">
+          <div class="panel-body">
+            <div class="field">
+              <div class="flex items-center justify-between" style="margin-bottom:7px;">
+                <label style="margin:0;">Cipher Text</label>
+                <label for="uploadDecFile" class="btn-xs" style="cursor:pointer;">📂 Upload .txt</label>
+                <input type="file" id="uploadDecFile" accept=".txt" style="display:none">
+              </div>
+              <textarea id="cipherText" placeholder="Enter Base64 or HEX cipher text…"></textarea>
+              <div class="file-drop-zone" id="decDropZone">⬆ Drop .txt file here or click to browse</div>
+              <div class="counter-row">
+                <div class="counter" id="decCipherCounter">Chars: <span>0</span> · Bytes: <span>0</span></div>
+              </div>
+            </div>
+            <div class="field">
+              <label>Cipher Input Format</label>
+              <select id="cipherInputFormat">
+                <option value="base64">Base64</option>
+                <option value="hex">HEX</option>
+              </select>
+            </div>
+            <div class="field" id="decIvToggleRow" style="display:none;">
+              <div class="sep-iv-toggle">
+                <label class="toggle-label">
+                  <input type="checkbox" id="useSeparateIv">
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  <span class="toggle-text">IV is prepended in ciphertext<span class="toggle-subtext">Check this if the ciphertext starts with the IV (e.g. encrypted with "Prepend IV" ON)</span></span>
+                </label>
+              </div>
+              <div id="decIvNote" class="validation-msg warning show" style="margin-top:8px;">IV will be read from the IV panel on the left. Make sure it matches the one used during encryption.</div>
+            </div>
+            <div class="section-divider"></div>
+            <div class="btn-group" style="margin-bottom:18px;">
+              <button class="btn btn-secondary" id="decryptBtn">🔓 Decrypt</button>
+              <button class="btn btn-ghost" id="clearDecBtn">✕ Clear</button>
+              <button class="btn btn-ghost btn-sm" id="copyDecOutputBtn">⎘ Copy Output</button>
+              <button class="btn btn-ghost btn-sm" id="downloadDecBtn">⬇ Download</button>
+            </div>
+            <div class="field">
+              <div class="output-header">
+                <span class="output-label">Decrypted Plain Text</span>
+              </div>
+              <div id="decOutput" class="output-box empty">Output will appear here…</div>
+              <div id="decMsg" class="validation-msg"></div>
+              <div class="counter-row">
+                <div class="counter" id="decPlainCounter">Output Chars: <span>0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-help" class="tab-content">
+          <div class="panel-body">
+            <div class="help-grid">
+              <div class="help-card">
+                <h3>🔑 AES Key Sizes</h3>
+                <p><code>AES-128</code> — 128-bit key (16 bytes).<br><code>AES-192</code> — 192-bit key (24 bytes).<br><code>AES-256</code> — 256-bit key (32 bytes).</p>
+              </div>
+              <div class="help-card">
+                <h3>📦 ECB Mode</h3>
+                <p>Electronic Codebook. <strong>No IV required.</strong> ⚠️ Not recommended for production.</p>
+              </div>
+              <div class="help-card">
+                <h3>🔗 CBC Mode</h3>
+                <p>Cipher Block Chaining. Requires 16-byte IV. More secure than ECB.</p>
+              </div>
+              <div class="help-card">
+                <h3>🔢 CTR Mode</h3>
+                <p>Counter Mode. Stream cipher, no padding required. Counter unique per key.</p>
+              </div>
+              <div class="help-card">
+                <h3>🛡 GCM Mode</h3>
+                <p>Galois/Counter Mode (AEAD). Requires 12-byte nonce. Authentication built-in.</p>
+              </div>
+              <div class="help-card">
+                <h3>⌨️ Shortcuts</h3>
+                <p><code>Ctrl+Enter</code> Encrypt · <code>Ctrl+Shift+Enter</code> Decrypt · <code>Ctrl+K</code> Gen Key · <code>Ctrl+I</code> Gen IV · <code>Ctrl+L</code> Clear</p>
+              </div>
+              <div class="help-card">
+                <h3>💡 Separate IV Support</h3>
+                <p>Decryption now accepts IV from the IV field directly. If IV is provided, ciphertext is treated as raw (without prepended IV).</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  let currentMode = 'CBC';
+  let currentKeyBits = 256;
+  let gcmTagLen = 128;
+  const blockSize = 16;
+
+  async function importRawKey(keyBytes) { return crypto.subtle.importKey('raw', keyBytes, 'AES-CBC', false, ['encrypt','decrypt']); }
+  async function aesBlockEncrypt(keyBytes, block) { const key = await importRawKey(keyBytes); const zeroIV = new Uint8Array(16); const encrypted = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: zeroIV }, key, block); return new Uint8Array(encrypted).slice(0,16); }
+  async function aesBlockDecrypt(keyBytes, block) { const key = await importRawKey(keyBytes); const zeroIV = new Uint8Array(16); const decrypted = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: zeroIV }, key, block); return new Uint8Array(decrypted).slice(0,16); }
+  async function ecbEncrypt(keyBytes, plainBytes) { const blocks = plainBytes.length / 16; const result = new Uint8Array(plainBytes.length); for (let i=0; i<blocks; i++) { const block = plainBytes.slice(i*16, (i+1)*16); const encBlock = await aesBlockEncrypt(keyBytes, block); result.set(encBlock, i*16); } return result; }
+  async function ecbDecrypt(keyBytes, cipherBytes) { const blocks = cipherBytes.length / 16; const result = new Uint8Array(cipherBytes.length); for (let i=0; i<blocks; i++) { const block = cipherBytes.slice(i*16, (i+1)*16); const decBlock = await aesBlockDecrypt(keyBytes, block); result.set(decBlock, i*16); } return result; }
+  async function manualCbcEncrypt(keyBytes, iv, plainBytes) { if (plainBytes.length % 16 !== 0) throw new Error('No Padding mode requires plaintext length multiple of 16 bytes'); let prev = iv.slice(); const out = new Uint8Array(plainBytes.length); for (let i=0; i<plainBytes.length; i+=16) { const block = plainBytes.slice(i, i+16); const xored = new Uint8Array(16); for (let j=0;j<16;j++) xored[j] = block[j] ^ prev[j]; const enc = await aesBlockEncrypt(keyBytes, xored); out.set(enc, i); prev = enc; } return out; }
+  async function manualCbcDecrypt(keyBytes, iv, cipherBytes) { if (cipherBytes.length % 16 !== 0) throw new Error('Ciphertext length must be multiple of 16 bytes'); let prev = iv.slice(); const out = new Uint8Array(cipherBytes.length); for (let i=0; i<cipherBytes.length; i+=16) { const block = cipherBytes.slice(i, i+16); const dec = await aesBlockDecrypt(keyBytes, block); const plainBlock = new Uint8Array(16); for (let j=0;j<16;j++) plainBlock[j] = dec[j] ^ prev[j]; out.set(plainBlock, i); prev = block; } return out; }
+  function pkcs7Pad(data) { const padLen = blockSize - (data.length % blockSize); const padded = new Uint8Array(data.length + padLen); padded.set(data); padded.fill(padLen, data.length); return padded; }
+  function pkcs7Unpad(data) { const padLen = data[data.length-1]; if (padLen===0 || padLen>16) throw new Error('Invalid padding'); for (let i=data.length-padLen; i<data.length; i++) if(data[i]!==padLen) throw new Error('Invalid padding'); return data.slice(0, data.length-padLen); }
+  function adjustIvToRequired(iv, mode) { if (mode === 'GCM') { if (iv.length === 12) return iv; if (iv.length > 12) { toast(`Nonce length ${iv.length} bytes truncated to 12`, 'warning'); return iv.slice(0,12); } const padded = new Uint8Array(12); padded.set(iv); toast(`Nonce padded from ${iv.length} to 12 bytes`, 'warning'); return padded; } else { if (iv.length === 16) return iv; if (iv.length > 16) { toast(`IV length ${iv.length} bytes truncated to 16`, 'warning'); return iv.slice(0,16); } const padded = new Uint8Array(16); padded.set(iv); toast(`IV padded from ${iv.length} to 16 bytes`, 'warning'); return padded; } }
+  function parseKeyInput(val, fmt, expectedBytes) { let bytes; if (fmt==='hex') { if(!/^[0-9a-fA-F]+$/.test(val)) throw new Error('Invalid HEX'); if(val.length%2!==0) throw new Error('HEX length odd'); bytes = hexToBytes(val); } else if (fmt==='base64') { try { const bin = atob(val); bytes = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); } catch(e){throw new Error('Invalid Base64');} } else { bytes = new TextEncoder().encode(val); } if (bytes.length!==expectedBytes) { if (fmt==='plaintext') { const fixed = new Uint8Array(expectedBytes); fixed.set(bytes.slice(0,expectedBytes)); return fixed; } throw new Error(`Key must be ${expectedBytes*8} bits (${expectedBytes} bytes)`); } return bytes; }
+  function parseIvInput(val, fmt) { if (fmt==='hex') { if(!/^[0-9a-fA-F]+$/.test(val)) throw new Error('Invalid HEX IV'); if(val.length%2!==0) throw new Error('HEX IV odd'); return hexToBytes(val); } else if (fmt==='base64') { try { const bin = atob(val); const bytes = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); return bytes; } catch(e){throw new Error('Invalid Base64 IV');} } else { return new TextEncoder().encode(val); } }
+  function bytesToHex(b) { return Array.from(b).map(v=>v.toString(16).padStart(2,'0')).join(''); }
+  function hexToBytes(hex) { const len=hex.length/2; const arr=new Uint8Array(len); for(let i=0;i<len;i++) arr[i]=parseInt(hex.substr(i*2,2),16); return arr; }
+  function bytesToBase64(b) { let bin=''; b.forEach(v=>bin+=String.fromCharCode(v)); return btoa(bin); }
+  function base64ToBytes(b64) { const bin=atob(b64); const arr=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i); return arr; }
+
+  async function doEncrypt() { const outEl=document.getElementById('encOutput'); const msgEl=document.getElementById('encMsg'); outEl.className='output-box empty'; outEl.textContent='Encrypting…'; clearMsg(msgEl);
+    try { const mode=currentMode; const keyRaw=document.getElementById('keyInput').value.trim(); if(!keyRaw) throw new Error('Secret key required'); const keyFmt=document.getElementById('keyFormat').value; const expectedKeyBytes=currentKeyBits/8; let keyBytes=parseKeyInput(keyRaw, keyFmt, expectedKeyBytes); const plainRaw=document.getElementById('plainText').value; let plainBytes=new TextEncoder().encode(plainRaw); const paddingMode=document.getElementById('paddingMode').value; const outFmt=document.getElementById('cipherOutputFormat').value;
+      if (mode==='ECB') { if (paddingMode!=='none') plainBytes=pkcs7Pad(plainBytes); else if (plainBytes.length%16!==0) throw new Error('No Padding: plaintext length must be multiple of 16 bytes'); const cipher=await ecbEncrypt(keyBytes, plainBytes); const result=outFmt==='hex'?bytesToHex(cipher):bytesToBase64(cipher); showOutput(outEl, result); document.getElementById('encCipherCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; showMsg(msgEl,'✓ ECB encryption success','success'); toast('Encrypted','success'); }
+      else if (mode==='CBC') { const useRandIv=document.getElementById('encIvRandom')&&document.getElementById('encIvRandom').checked; const prependIv=document.getElementById('prependIvToOutput')&&document.getElementById('prependIvToOutput').checked; let ivBytes; if(useRandIv){ ivBytes=new Uint8Array(16); crypto.getRandomValues(ivBytes); }else{ const ivRaw=document.getElementById('ivInput').value.trim(); if(!ivRaw) throw new Error('IV required — enter a value in the IV panel or switch to Auto-generate'); ivBytes=parseIvInput(ivRaw, document.getElementById('ivFormat').value); ivBytes=adjustIvToRequired(ivBytes, 'CBC'); } let cipherBytes; if(paddingMode==='none') { if(plainBytes.length%16!==0) throw new Error('No Padding: plaintext length must be multiple of 16 bytes'); cipherBytes=await manualCbcEncrypt(keyBytes, ivBytes, plainBytes); } else { const cryptoKey=await crypto.subtle.importKey('raw', keyBytes, 'AES-CBC', false, ['encrypt']); const encrypted=await crypto.subtle.encrypt({name:'AES-CBC', iv:ivBytes}, cryptoKey, plainBytes); cipherBytes=new Uint8Array(encrypted); } let finalBytes; if(prependIv){ finalBytes=new Uint8Array(16+cipherBytes.length); finalBytes.set(ivBytes); finalBytes.set(cipherBytes,16); }else{ finalBytes=cipherBytes; } const result=outFmt==='hex'?bytesToHex(finalBytes):bytesToBase64(finalBytes); showOutput(outEl, result); document.getElementById('encCipherCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; const ivNote=prependIv?'IV prepended to output':'IV not prepended — keep it separately'; showMsg(msgEl,'✓ CBC encrypted · '+(useRandIv?'random IV':'panel IV')+' · '+ivNote,'success'); toast('Encrypted','success'); }
+      else if (mode==='CTR') { const useRandIv=document.getElementById('encIvRandom')&&document.getElementById('encIvRandom').checked; const prependIv=document.getElementById('prependIvToOutput')&&document.getElementById('prependIvToOutput').checked; let counter; if(useRandIv){ counter=new Uint8Array(16); crypto.getRandomValues(counter); }else{ const ivRaw=document.getElementById('ivInput').value.trim(); if(!ivRaw) throw new Error('Counter required — enter a value in the IV panel or switch to Auto-generate'); counter=parseIvInput(ivRaw, document.getElementById('ivFormat').value); counter=adjustIvToRequired(counter,'CTR'); } const cryptoKey=await crypto.subtle.importKey('raw', keyBytes, 'AES-CTR', false, ['encrypt']); const encrypted=await crypto.subtle.encrypt({name:'AES-CTR', counter, length:128}, cryptoKey, plainBytes); const cipherBytes=new Uint8Array(encrypted); let finalBytes; if(prependIv){ finalBytes=new Uint8Array(16+cipherBytes.length); finalBytes.set(counter); finalBytes.set(cipherBytes,16); }else{ finalBytes=cipherBytes; } const result=outFmt==='hex'?bytesToHex(finalBytes):bytesToBase64(finalBytes); showOutput(outEl, result); document.getElementById('encCipherCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; const ivNote=prependIv?'counter prepended to output':'counter not prepended — keep it separately'; showMsg(msgEl,'✓ CTR encrypted · '+(useRandIv?'random counter':'panel counter')+' · '+ivNote,'success'); toast('Encrypted','success'); }
+      else if (mode==='GCM') { const useRandIv=document.getElementById('encIvRandom')&&document.getElementById('encIvRandom').checked; const prependIv=document.getElementById('prependIvToOutput')&&document.getElementById('prependIvToOutput').checked; let nonce; if(useRandIv){ nonce=new Uint8Array(12); crypto.getRandomValues(nonce); }else{ const nonceRaw=document.getElementById('ivInput').value.trim(); if(!nonceRaw) throw new Error('Nonce required — enter a value in the IV panel or switch to Auto-generate'); nonce=parseIvInput(nonceRaw, document.getElementById('ivFormat').value); nonce=adjustIvToRequired(nonce,'GCM'); } const cryptoKey=await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt']); const encrypted=await crypto.subtle.encrypt({name:'AES-GCM', iv:nonce, tagLength:gcmTagLen}, cryptoKey, plainBytes); const cipherBytes=new Uint8Array(encrypted); let finalBytes; if(prependIv){ finalBytes=new Uint8Array(12+cipherBytes.length); finalBytes.set(nonce); finalBytes.set(cipherBytes,12); }else{ finalBytes=cipherBytes; } const result=outFmt==='hex'?bytesToHex(finalBytes):bytesToBase64(finalBytes); showOutput(outEl, result); document.getElementById('encCipherCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; const ivNote=prependIv?'nonce prepended to output':'nonce not prepended — keep it separately'; showMsg(msgEl,`✓ GCM encrypted (tag ${gcmTagLen}-bit) · `+(useRandIv?'random nonce':'panel nonce')+' · '+ivNote,'success'); toast('Encrypted','success'); }
+    } catch(e) { outEl.className='output-box error-output'; outEl.textContent='⚠ '+e.message; showMsg(msgEl,'✗ '+e.message,'error'); toast('Encryption failed','error'); } }
+
+  async function doDecrypt() { const outEl=document.getElementById('decOutput'); const msgEl=document.getElementById('decMsg'); outEl.className='output-box empty'; outEl.textContent='Decrypting…'; clearMsg(msgEl);
+    try { const mode=currentMode; const keyRaw=document.getElementById('keyInput').value.trim(); if(!keyRaw) throw new Error('Secret key required'); const keyFmt=document.getElementById('keyFormat').value; const expectedKeyBytes=currentKeyBits/8; let keyBytes=parseKeyInput(keyRaw, keyFmt, expectedKeyBytes); const cipherRaw=document.getElementById('cipherText').value.trim(); if(!cipherRaw) throw new Error('Cipher text required'); const inFmt=document.getElementById('cipherInputFormat').value; let combinedBytes; if(inFmt==='hex') { if(!/^[0-9a-fA-F]+$/.test(cipherRaw)) throw new Error('Invalid HEX'); if(cipherRaw.length%2!==0) throw new Error('HEX length odd'); combinedBytes=hexToBytes(cipherRaw); } else { combinedBytes=base64ToBytes(cipherRaw); } const paddingMode=document.getElementById('paddingMode').value;
+      const ivFieldRaw = document.getElementById('ivInput').value.trim();
+      const ivPrependedCheckbox = document.getElementById('useSeparateIv');
+      const ivPrependedInCipher = ivPrependedCheckbox && ivPrependedCheckbox.checked && mode !== 'ECB';
+      const hasSeparateIv = !ivPrependedInCipher && mode !== 'ECB';
+      let ivBytes = null;
+      let cipherBytes = combinedBytes;
+      if (hasSeparateIv) { if(!ivFieldRaw) throw new Error('IV is required — enter it in the IV panel, or check "IV is prepended in ciphertext" if your ciphertext includes the IV'); try { ivBytes = parseIvInput(ivFieldRaw, document.getElementById('ivFormat').value); } catch(e){ throw new Error(`Invalid IV: ${e.message}`); } }
+      if (mode==='ECB') { if(combinedBytes.length%16!==0) throw new Error('ECB ciphertext must be multiple of 16 bytes'); let plain=await ecbDecrypt(keyBytes, combinedBytes); if(paddingMode!=='none') plain=pkcs7Unpad(plain); const result=new TextDecoder().decode(plain); showOutput(outEl, result); document.getElementById('decPlainCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; showMsg(msgEl,'✓ ECB decrypted','success'); toast('Decrypted','success'); }
+      else if (mode==='CBC') { if (!hasSeparateIv && combinedBytes.length<17) throw new Error('CBC data too short (need IV+CT) or provide IV in IV field'); let finalIv, finalCipher; if (hasSeparateIv) { finalIv = adjustIvToRequired(ivBytes, 'CBC'); finalCipher = combinedBytes; } else { finalIv = combinedBytes.slice(0,16); finalCipher = combinedBytes.slice(16); } let plainBytes; if(paddingMode==='none') { plainBytes=await manualCbcDecrypt(keyBytes, finalIv, finalCipher); } else { const cryptoKey=await crypto.subtle.importKey('raw', keyBytes, 'AES-CBC', false, ['decrypt']); const decrypted=await crypto.subtle.decrypt({name:'AES-CBC', iv:finalIv}, cryptoKey, finalCipher); plainBytes=new Uint8Array(decrypted); } const result=new TextDecoder().decode(plainBytes); showOutput(outEl, result); document.getElementById('decPlainCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; showMsg(msgEl,'✓ CBC decrypted','success'); toast('Decrypted','success'); }
+      else if (mode==='CTR') { if (!hasSeparateIv && combinedBytes.length<17) throw new Error('CTR data too short'); let counter, cipher; if (hasSeparateIv) { counter = adjustIvToRequired(ivBytes, 'CTR'); cipher = combinedBytes; } else { counter = combinedBytes.slice(0,16); cipher = combinedBytes.slice(16); } const cryptoKey=await crypto.subtle.importKey('raw', keyBytes, 'AES-CTR', false, ['decrypt']); const decrypted=await crypto.subtle.decrypt({name:'AES-CTR', counter, length:128}, cryptoKey, cipher); const result=new TextDecoder().decode(decrypted); showOutput(outEl, result); document.getElementById('decPlainCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; showMsg(msgEl,'✓ CTR decrypted','success'); toast('Decrypted','success'); }
+      else if (mode==='GCM') { if (!hasSeparateIv && combinedBytes.length<13) throw new Error('GCM data too short'); let nonce, cipher; if (hasSeparateIv) { nonce = adjustIvToRequired(ivBytes, 'GCM'); cipher = combinedBytes; } else { nonce = combinedBytes.slice(0,12); cipher = combinedBytes.slice(12); } const cryptoKey=await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']); const decrypted=await crypto.subtle.decrypt({name:'AES-GCM', iv:nonce, tagLength:gcmTagLen}, cryptoKey, cipher); const result=new TextDecoder().decode(decrypted); showOutput(outEl, result); document.getElementById('decPlainCounter').innerHTML='Output Chars: <span>'+result.length+'</span>'; showMsg(msgEl,'✓ GCM decrypted (auth verified)','success'); toast('Decrypted','success'); }
+    } catch(e) { outEl.className='output-box error-output'; outEl.textContent='⚠ '+e.message; showMsg(msgEl,'✗ '+e.message,'error'); toast('Decryption failed','error'); } }
+
+  function showOutput(el,text){ el.className='output-box'; el.textContent=text; }
+  function showMsg(el,text,type){ if(!text){el.className='validation-msg'; el.textContent=''; return; } el.className=`validation-msg show ${type}`; el.textContent=text; }
+  function clearMsg(el){ el.className='validation-msg'; el.textContent=''; }
+  function toast(msg,type){ const c=document.getElementById('toast-container'); const t=document.createElement('div'); t.className=`toast ${type}`; const icons={success:'✓',error:'✗',warning:'⚠',info:'ℹ'}; t.innerHTML=`<span>${icons[type]||'ℹ'}</span><span>${msg}</span>`; c.appendChild(t); setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateY(10px)'; setTimeout(()=>t.remove(),300); },2500); }
+  function updateCounter(textareaId,counterId){ const val=document.getElementById(textareaId).value; const chars=val.length; const bytes=new TextEncoder().encode(val).length; document.getElementById(counterId).innerHTML=`Chars: <span>${chars}</span> · Bytes: <span>${bytes}</span>`; }
+  function generateRandomKey(){ const bytes=new Uint8Array(currentKeyBits/8); crypto.getRandomValues(bytes); const fmt=document.getElementById('keyFormat').value; document.getElementById('keyInput').value=formatBytes(bytes,fmt); validateKey(); toast('Key generated','success'); }
+  function generateRandomIV(){ const mode=currentMode; let len=mode==='GCM'?12:16; if(mode==='ECB'){toast('ECB mode does not use IV','info'); return;} const bytes=new Uint8Array(len); crypto.getRandomValues(bytes); const fmt=document.getElementById('ivFormat').value; document.getElementById('ivInput').value=formatBytes(bytes,fmt); validateIv(); toast('IV/Nonce generated','success'); }
+  function formatBytes(bytes,fmt){ if(fmt==='hex') return bytesToHex(bytes); if(fmt==='base64') return bytesToBase64(bytes); return new TextDecoder().decode(bytes); }
+  async function validateKey(){ const val=document.getElementById('keyInput').value.trim(); const msg=document.getElementById('keyMsg'); const fill=document.getElementById('keyStrengthFill'); if(!val){ showMsg(msg,''); fill.style.width='0%'; return false; } const fmt=document.getElementById('keyFormat').value; const expected=currentKeyBits/8; try{ let bytes; if(fmt==='hex'){ if(!/^[0-9a-fA-F]+$/.test(val)) throw new Error('Invalid HEX characters'); if(val.length%2!==0) throw new Error('HEX length must be even'); bytes=hexToBytes(val); if(bytes.length!==expected) throw new Error(`Key must be ${expected*8} bits (${expected} bytes), got ${bytes.length*8} bits`); }else if(fmt==='base64'){ try{ const bin=atob(val); bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); }catch(e){ throw new Error('Invalid Base64 encoding'); } if(bytes.length!==expected) throw new Error(`Key must be ${expected*8} bits (${expected} bytes), got ${bytes.length*8} bits`); }else{ bytes=new TextEncoder().encode(val); if(bytes.length>expected){ showMsg(msg,`⚠ Text is ${bytes.length} bytes, will be truncated to ${expected} bytes (${expected*8} bits)`,'warning'); fill.style.width='85%'; fill.style.background='var(--warning)'; return true; }else if(bytes.length<expected){ showMsg(msg,`⚠ Text is ${bytes.length} bytes, will be zero-padded to ${expected} bytes (${expected*8} bits)`,'warning'); fill.style.width='60%'; fill.style.background='var(--warning)'; return true; } } showMsg(msg,`✓ Valid ${currentKeyBits}-bit key (${expected} bytes)`,'success'); fill.style.width='100%'; fill.style.background=currentKeyBits===128?'var(--warning)':currentKeyBits===192?'var(--accent2)':'var(--success)'; return true; }catch(e){ showMsg(msg,'✗ '+e.message,'error'); fill.style.width='70%'; fill.style.background='var(--error)'; return false; } }
+  async function validateIv(){ if(currentMode==='ECB') return true; const val=document.getElementById('ivInput').value.trim(); const msg=document.getElementById('ivMsg'); if(!val){ showMsg(msg,''); return false; } const fmt=document.getElementById('ivFormat').value; const expected=currentMode==='GCM'?12:16; try{ let bytes; if(fmt==='hex'){ if(!/^[0-9a-fA-F]+$/.test(val)) throw new Error('Invalid HEX characters'); if(val.length%2!==0) throw new Error('HEX length must be even'); bytes=hexToBytes(val); }else if(fmt==='base64'){ try{ const bin=atob(val); bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); }catch(e){ throw new Error('Invalid Base64 encoding'); } }else{ bytes=new TextEncoder().encode(val); } const label=currentMode==='GCM'?'Nonce':'IV'; if(bytes.length===expected){ showMsg(msg,`✓ Valid ${label} (${expected} bytes)`,'success'); }else if(bytes.length>expected){ showMsg(msg,`⚠ ${label} is ${bytes.length} bytes, will be truncated to ${expected} bytes`,'warning'); }else{ showMsg(msg,`⚠ ${label} is ${bytes.length} bytes, will be zero-padded to ${expected} bytes`,'warning'); } return true; }catch(e){ showMsg(msg,'✗ '+e.message,'error'); return false; } }
+  function copyToClipboard(text,label){ if(!text){ toast('Nothing to copy','error'); return; } navigator.clipboard.writeText(text).then(()=>toast(`${label} copied`,'success')).catch(()=>toast('Copy failed','error')); }
+  async function pasteToInput(id){ try{ const text=await navigator.clipboard.readText(); document.getElementById(id).value=text; if(id==='keyInput') validateKey(); if(id==='ivInput') validateIv(); toast('Pasted','info'); }catch(e){ toast('Paste failed','error'); } }
+  function clearEncrypt(){ document.getElementById('plainText').value=''; document.getElementById('encOutput').className='output-box empty'; document.getElementById('encOutput').textContent='Output will appear here…'; clearMsg(document.getElementById('encMsg')); updateCounter('plainText','encPlainCounter'); document.getElementById('encCipherCounter').innerHTML='Output Chars: <span>0</span>'; }
+  function clearDecrypt(){ document.getElementById('cipherText').value=''; document.getElementById('decOutput').className='output-box empty'; document.getElementById('decOutput').textContent='Output will appear here…'; clearMsg(document.getElementById('decMsg')); updateCounter('cipherText','decCipherCounter'); document.getElementById('decPlainCounter').innerHTML='Output Chars: <span>0</span>'; }
+  function clearAll(){ clearEncrypt(); clearDecrypt(); document.getElementById('keyInput').value=''; document.getElementById('ivInput').value=''; clearMsg(document.getElementById('keyMsg')); clearMsg(document.getElementById('ivMsg')); document.getElementById('keyStrengthFill').style.width='0%'; toast('Cleared','info'); }
+  function updateTechDetail(){ const mode=currentMode; const kb=currentKeyBits; document.getElementById('tdAlgo').textContent='AES-'+mode; document.getElementById('tdKeySize').textContent=kb+' bits ('+(kb/8)+' bytes)'; let ivSize=mode==='GCM'?'96 bits (12 bytes)':mode==='CTR'?'128 bits (16 bytes)':mode==='CBC'?'128 bits (16 bytes)':'N/A'; document.getElementById('tdIvSize').textContent=ivSize; document.getElementById('tdTag').textContent=mode==='GCM'?gcmTagLen+' bits':'N/A'; const padMode=document.getElementById('paddingMode').value; document.getElementById('tdPadding').textContent=(mode==='GCM'||mode==='CTR')?'Not required':(padMode==='none'?'None':padMode.toUpperCase()); }
+  function updateModeUI(){ const m=currentMode; document.getElementById('modePill').textContent=m; document.getElementById('modePill').className=`mode-pill active-${m.toLowerCase()}`; const ivCard=document.getElementById('ivCard'); ivCard.style.display=m==='ECB'?'none':''; const ivLabel=document.getElementById('ivLabel'); const title=document.getElementById('ivCardTitle'); const genBtn=document.getElementById('genIvBtn'); if(m==='CTR'){ ivLabel.textContent='Counter (16 bytes)'; title.textContent='Counter'; genBtn.textContent='⚡ Generate Random Counter'; }else if(m==='GCM'){ ivLabel.textContent='Nonce (12 bytes)'; title.textContent='Nonce'; genBtn.textContent='⚡ Generate Random Nonce'; }else{ ivLabel.textContent='IV (16 bytes)'; title.textContent='IV'; genBtn.textContent='⚡ Generate Random IV'; } const padSelect=document.getElementById('paddingMode'); const padMsg=document.getElementById('paddingMsg'); if(m==='GCM'||m==='CTR'){ padSelect.value='none'; Array.from(padSelect.options).forEach(o=>o.disabled=o.value!=='none'); padMsg.textContent=m+' mode uses no padding.'; padMsg.className='validation-msg info show'; }else{ Array.from(padSelect.options).forEach(o=>o.disabled=false); padMsg.className='validation-msg'; } document.getElementById('advGCM').style.display=m==='GCM'?'':'none'; const encIvSourceRow=document.getElementById('encIvSourceRow'); if(encIvSourceRow){ encIvSourceRow.style.display=m==='ECB'?'none':''; const lbl=document.getElementById('encIvSourceLabel'); if(lbl) lbl.textContent=m==='GCM'?'Nonce Source for Encryption':m==='CTR'?'Counter Source for Encryption':'IV Source for Encryption'; updateEncIvNote(); } const decIvToggleRow=document.getElementById('decIvToggleRow'); if(decIvToggleRow) decIvToggleRow.style.display=m==='ECB'?'none':''; if(m==='ECB') clearMsg(document.getElementById('ivMsg')); else validateIv(); updateTechDetail(); }
+  function updateEncIvNote(){ const note=document.getElementById('encIvNote'); if(!note) return; const isRandom=document.getElementById('encIvRandom')&&document.getElementById('encIvRandom').checked; const prepend=document.getElementById('prependIvToOutput')&&document.getElementById('prependIvToOutput').checked; const m=currentMode; const label=m==='GCM'?'nonce':m==='CTR'?'counter':'IV'; const srcNote=isRandom?`A fresh random ${label} will be generated`:`The ${label} from the panel will be used`; if(prepend){ note.textContent=`${srcNote} and prepended to the output. Use "IV is prepended in ciphertext" when decrypting.`; note.className='validation-msg info show'; }else{ note.textContent=`${srcNote}. ${label.toUpperCase()} will NOT be in the output — provide it separately when decrypting.`; note.className='validation-msg warning show'; } }
+  function switchTab(name){ document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active')); document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); document.getElementById(`tab-${name}`).classList.add('active'); document.querySelectorAll('.tab-btn').forEach(b=>{ if(b.getAttribute('data-tab')===name) b.classList.add('active'); }); }
+  function setupDropZones(){ const setup=(zoneId,targetId,counterId)=>{ const zone=document.getElementById(zoneId); zone.addEventListener('dragover',e=>{e.preventDefault(); zone.classList.add('drag-over');}); zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over')); zone.addEventListener('drop',e=>{e.preventDefault(); zone.classList.remove('drag-over'); const file=e.dataTransfer.files[0]; if(!file||!file.name.endsWith('.txt')){toast('Only .txt files','error');return;} const reader=new FileReader(); reader.onload=ev=>{document.getElementById(targetId).value=ev.target.result; updateCounter(targetId,counterId); toast('File loaded','success');}; reader.readAsText(file);}); zone.addEventListener('click',()=>{const inp=document.createElement('input'); inp.type='file'; inp.accept='.txt'; inp.onchange=e=>{const f=e.target.files[0];if(!f)return; const r=new FileReader(); r.onload=ev=>{document.getElementById(targetId).value=ev.target.result; updateCounter(targetId,counterId); toast('File loaded','success');}; r.readAsText(f);}; inp.click();}); }; setup('encDropZone','plainText','encPlainCounter'); setup('decDropZone','cipherText','decCipherCounter'); }
+  function loadTextFile(event,targetId){ const file=event.target.files[0]; if(!file)return; const reader=new FileReader(); reader.onload=e=>{ document.getElementById(targetId).value=e.target.result; const counterId=targetId==='plainText'?'encPlainCounter':'decCipherCounter'; updateCounter(targetId,counterId); toast('File loaded','success'); }; reader.readAsText(file); event.target.value=''; }
+
+  document.addEventListener('DOMContentLoaded',()=>{
+    const savedTheme=localStorage.getItem('aes-studio-theme')||'dark';
+    document.documentElement.setAttribute('data-theme',savedTheme);
+    const themeToggle=document.getElementById('themeToggle');
+    themeToggle.textContent=savedTheme==='dark'?'☀️':'🌙';
+    themeToggle.addEventListener('click',()=>{
+      const curr=document.documentElement.getAttribute('data-theme');
+      const next=curr==='dark'?'light':'dark';
+      document.documentElement.setAttribute('data-theme',next);
+      localStorage.setItem('aes-studio-theme',next);
+      themeToggle.textContent=next==='dark'?'☀️':'🌙';
+    });
+    document.getElementById('helpBtn').addEventListener('click',()=>switchTab('help'));
+    document.querySelectorAll('input[name="aesMode"]').forEach(r=>r.addEventListener('change',()=>{ currentMode=r.value; updateModeUI(); }));
+    document.querySelectorAll('.seg-btn').forEach(b=>b.addEventListener('click',()=>{ document.querySelectorAll('.seg-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); currentKeyBits=parseInt(b.dataset.bits); validateKey(); updateTechDetail(); }));
+    document.getElementById('keyFormat').addEventListener('change',()=>validateKey());
+    document.getElementById('paddingMode').addEventListener('change',()=>updateTechDetail());
+    document.getElementById('gcmTagLen').addEventListener('change',e=>{gcmTagLen=parseInt(e.target.value); updateTechDetail();});
+    document.getElementById('keyInput').addEventListener('input',validateKey);
+    document.getElementById('genKeyBtn').addEventListener('click',()=>generateRandomKey());
+    document.getElementById('genIvBtn').addEventListener('click',()=>generateRandomIV());
+    document.getElementById('encryptBtn').addEventListener('click',doEncrypt);
+    document.getElementById('decryptBtn').addEventListener('click',doDecrypt);
+    document.getElementById('clearEncBtn').addEventListener('click',clearEncrypt);
+    document.getElementById('clearDecBtn').addEventListener('click',clearDecrypt);
+    document.getElementById('copyEncOutputBtn').addEventListener('click',()=>{const el=document.getElementById('encOutput'); if(el.textContent && !el.classList.contains('empty')) copyToClipboard(el.textContent,'Cipher'); else toast('Nothing to copy','error');});
+    document.getElementById('copyDecOutputBtn').addEventListener('click',()=>{const el=document.getElementById('decOutput'); if(el.textContent && !el.classList.contains('empty')) copyToClipboard(el.textContent,'Plain'); else toast('Nothing to copy','error');});
+    document.getElementById('downloadEncBtn').addEventListener('click',()=>{const el=document.getElementById('encOutput'); if(el.textContent && !el.classList.contains('empty')){const blob=new Blob([el.textContent],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`cipher-${Date.now()}.txt`; a.click(); URL.revokeObjectURL(a.href); toast('Downloaded','success');} else toast('Nothing to download','error');});
+    document.getElementById('downloadDecBtn').addEventListener('click',()=>{const el=document.getElementById('decOutput'); if(el.textContent && !el.classList.contains('empty')){const blob=new Blob([el.textContent],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`plaintext-${Date.now()}.txt`; a.click(); URL.revokeObjectURL(a.href); toast('Downloaded','success');} else toast('Nothing to download','error');});
+    document.getElementById('pasteKeyBtn').addEventListener('click',()=>pasteToInput('keyInput'));
+    document.getElementById('copyKeyBtn').addEventListener('click',()=>{const val=document.getElementById('keyInput').value; if(val) copyToClipboard(val,'Key'); else toast('No key','error');});
+    document.getElementById('pasteIvBtn').addEventListener('click',()=>pasteToInput('ivInput'));
+    document.getElementById('copyIvBtn').addEventListener('click',()=>{const val=document.getElementById('ivInput').value; if(val) copyToClipboard(val,'IV'); else toast('No IV','error');});
+    document.getElementById('ivInput').addEventListener('input',validateIv);
+    document.getElementById('ivFormat').addEventListener('change',()=>validateIv());
+    document.querySelectorAll('input[name="encIvSource"]').forEach(r=>r.addEventListener('change',()=>updateEncIvNote()));
+    const prependCb=document.getElementById('prependIvToOutput');
+    if(prependCb) prependCb.addEventListener('change',()=>updateEncIvNote());
+    const useSepIvEl=document.getElementById('useSeparateIv');
+    if(useSepIvEl){ useSepIvEl.addEventListener('change',()=>{ const note=document.getElementById('decIvNote'); const checked=useSepIvEl.checked; if(checked){ note.textContent='IV will be auto-extracted from the start of the ciphertext (first 16 bytes for CBC/CTR, 12 for GCM). IV panel is ignored.'; note.className='validation-msg info show'; }else{ note.textContent='IV will be read from the IV panel on the left. Make sure it matches the one used during encryption.'; note.className='validation-msg warning show'; } }); }
+    document.getElementById('uploadEncFile').addEventListener('change',e=>loadTextFile(e,'plainText'));
+    document.getElementById('uploadDecFile').addEventListener('change',e=>loadTextFile(e,'cipherText'));
+    document.getElementById('plainText').addEventListener('input',()=>updateCounter('plainText','encPlainCounter'));
+    document.getElementById('cipherText').addEventListener('input',()=>updateCounter('cipherText','decCipherCounter'));
+    document.getElementById('advToggle').addEventListener('click',()=>{document.getElementById('advToggle').classList.toggle('open'); document.getElementById('advBody').classList.toggle('open');});
+    document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{ const t=b.getAttribute('data-tab')||(b.textContent.includes('Encrypt')?'encrypt':b.textContent.includes('Decrypt')?'decrypt':'help'); switchTab(t);}));
+    setupDropZones();
+    updateModeUI();
+    validateKey();
+    document.addEventListener('keydown',e=>{ const ctrl=e.ctrlKey||e.metaKey; if(ctrl && e.key==='Enter' && !e.shiftKey){ e.preventDefault(); doEncrypt(); } else if(ctrl && e.shiftKey && e.key==='Enter'){ e.preventDefault(); doDecrypt(); } else if(ctrl && e.key==='k'){ e.preventDefault(); generateRandomKey(); } else if(ctrl && e.key==='i'){ e.preventDefault(); generateRandomIV(); } else if(ctrl && e.key==='l'){ e.preventDefault(); clearAll(); } });
+  });
+})();
+</script>
+</body>
+</html>
